@@ -157,7 +157,7 @@ docs/              设计、路线图、架构与运维文档
 
 ## 文档
 
-- [临床审阅 Agent 设计](docs/AGENT_DESIGN.md)：目标、流程图、工具、校验与评测
+- [临床审阅 Agent 设计（中文）](docs/AGENT_DESIGN.zh-CN.md)（[English](docs/AGENT_DESIGN.md)）：目标、流程图、工具、校验与评测
 - [Agent 路线图](docs/AGENT_ROADMAP.md)：各阶段、进度和所有设计决策
 - [评测说明](evals/README.md)与[最新报告](evals/REPORT.md)
 - [架构](docs/ARCHITECTURE.md)：分层、信任边界和生产方向
