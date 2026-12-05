@@ -1,5 +1,7 @@
 # Clinical Review Agent — Design
 
+[English](AGENT_DESIGN.md) | [简体中文](AGENT_DESIGN.zh-CN.md)
+
 Status: proposed · Owner: Lei Hengbo · Last updated: 2026-10-17 · Progress: [AGENT_ROADMAP.md](AGENT_ROADMAP.md)
 
 ## 1. Summary
