@@ -82,6 +82,65 @@ class RedactionResult(BaseModel):
             raise ValueError(f"range [{start}, {end}) is outside text of length {length}")
 
 
+_EMAIL = re.compile(
+    r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])"
+)
+_QUALIFIER = re.compile(r"\([^)]*\)")  # "(Synthetic)" and similar notes in a display name
+_NAME_TOKEN = re.compile(r"^[^\W\d_]+(?:['’-][^\W\d_]+)*$")
+_HONORIFIC = r"\b(?:Mr|Mrs|Ms|Mdm|Madam|Miss|Dr)\.?\s+"
+_HONORIFICS = {"mr", "mrs", "ms", "mdm", "madam", "miss", "dr"}
+# Words in placeholder display names ("Evaluation Patient (Synthetic)") that are not names and
+# that clinical text uses all the time.
+_NOT_NAMES = {"patient", "evaluation", "synthetic", "test", "demo", "unknown", "anonymous"}
+# A lone name part this short ("Li", "Na", "Ho") is also a word or a chemical symbol in clinical
+# text, so it is redacted only next to another name part or after an honorific.
+_MIN_LONE_PART = 3
+
+
+def name_parts(names: Iterable[str]) -> list[str]:
+    """The words of the known names that look like name parts, without qualifiers or initials.
+
+    Identifiers such as a medical record number pass through `known_names` too; anything with a
+    digit is not a name part.
+    """
+    parts: set[str] = set()
+    for name in names:
+        for word in _QUALIFIER.sub(" ", name).replace(",", " ").split():
+            word = word.strip(".")
+            if (
+                len(word) >= 2
+                and word.lower() not in _HONORIFICS | _NOT_NAMES
+                and _NAME_TOKEN.match(word)
+            ):
+                parts.add(word)
+    return sorted(parts, key=lambda part: (-len(part), part))
+
+
+def _name_part_rules(parts: list[str]) -> list[Pattern[str]]:
+    """Patterns for names written in part: "Mei Ling", "Ms Lim", "Lim", in that order."""
+    if not parts:
+        return []
+    alternatives = "|".join(re.escape(part) for part in parts)
+    rules = [
+        # Two or more name parts in a row, in any order and case, become one placeholder.
+        re.compile(rf"\b(?:{alternatives})(?:\s+(?:{alternatives}))+\b", re.IGNORECASE),
+        # Any single part after an honorific; only the part is redacted (group "name").
+        re.compile(rf"{_HONORIFIC}(?P<name>{alternatives})\b", re.IGNORECASE),
+    ]
+    # A lone part is matched as written in a name ("Lim", "LIM"), so "gene" stays when a
+    # patient is called Gene; a capitalised word at the start of a sentence is still redacted.
+    lone = {
+        variant
+        for part in parts
+        if len(part) >= _MIN_LONE_PART
+        for variant in (part, part.upper(), part[:1].upper() + part[1:].lower())
+    }
+    if lone:
+        ordered = sorted(lone, key=lambda part: (-len(part), part))
+        rules.append(re.compile(rf"\b(?:{'|'.join(re.escape(part) for part in ordered)})\b"))
+    return rules
+
+
 class PHIRedactionGateway:
     """Mandatory deterministic boundary for any future external model adapter."""
 
@@ -102,21 +161,24 @@ class PHIRedactionGateway:
 
     def redact(self, text: str, known_names: Iterable[str] = ()) -> RedactionResult:
         # Matches are found on the original text and applied in one pass, so every replacement
-        # keeps exact offsets. Earlier rules win on overlap: names, then patterns in order.
+        # keeps exact offsets. Earlier rules win on overlap: email addresses (so a name rule
+        # cannot split one), full names, names written in part, then the other patterns.
         matches: list[tuple[int, int, str]] = []
         counts: dict[str, int] = {}
         names = [name.strip() for name in known_names if name.strip()]
-        rules: list[tuple[str, Pattern[str]]] = [
+        rules: list[tuple[str, Pattern[str]]] = [("email", _EMAIL)]
+        rules.extend(
             ("name", re.compile(re.escape(name), re.IGNORECASE))
             for name in sorted(set(names), key=len, reverse=True)
-        ]
+        )
+        rules.extend(("name", pattern) for pattern in _name_part_rules(name_parts(names)))
         rules.extend(self._patterns.items())
         if names:
             counts["name"] = 0
         for label, pattern in rules:
             counts.setdefault(label, 0)
             for match in pattern.finditer(text):
-                start, end = match.span()
+                start, end = match.span("name") if "name" in pattern.groupindex else match.span()
                 overlaps = any(
                     start < taken_end and taken_start < end for taken_start, taken_end, _ in matches
                 )

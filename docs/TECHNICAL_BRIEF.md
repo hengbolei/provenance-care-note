@@ -182,8 +182,9 @@ and has a separate patient instruction. AI-suggested guidance is never published
 
 ## AI, privacy, audit, and lifecycle
 
-The optional text-ingestion path stores the original source internally, removes known patient names,
-medical-record identifiers, supported national IDs, and Singapore/China phone patterns, then calls
+The optional text-ingestion path stores the original source internally, removes known patient names (whole or
+in part), medical-record identifiers, supported national IDs, email addresses, and
+Singapore/China phone patterns, then calls
 the OpenAI Responses API with `store=false` and a hashed safety identifier. The prompt instructs
 the model to preserve uncertainty and avoid inventing diagnoses, doses, allergies, dates, or
 certainty. The resulting Timeline entry remains `ai_suggested` until human review. Without an API

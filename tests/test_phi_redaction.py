@@ -56,6 +56,68 @@ def test_labelled_id_still_redacts_labelled_identifiers(text):
     assert result.text == "Patient [REDACTED_LABELLED_ID] confirmed."
 
 
+PATIENT = ["Lim Mei Ling (Synthetic)", "SYN-EVAL-0404X"]
+
+
+def test_email_addresses_are_redacted_whole():
+    source = "Email mei.ling.lim@example.com or j_doe+clinic@mail.example.sg for letters."
+    result = PHIRedactionGateway().redact(source, known_names=PATIENT)
+
+    assert result.text == "Email [REDACTED_EMAIL] or [REDACTED_EMAIL] for letters."
+    assert result.counts["email"] == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Mei Ling prefers morning calls.", "[REDACTED_NAME] prefers morning calls."),
+        ("mei ling prefers morning calls.", "[REDACTED_NAME] prefers morning calls."),
+        ("Ms Lim said so.", "Ms [REDACTED_NAME] said so."),
+        ("Spoke to Lim at 9am.", "Spoke to [REDACTED_NAME] at 9am."),
+        ("LIM MEI LING (SYNTHETIC) seen.", "[REDACTED_NAME] seen."),
+    ],
+)
+def test_names_written_in_part_are_redacted(text, expected):
+    assert PHIRedactionGateway().prepare_for_llm(text, known_names=PATIENT) == expected
+
+
+@pytest.mark.parametrize(
+    ("names", "text"),
+    [
+        # Two-letter name parts are also clinical abbreviations: only redacted beside another
+        # part or after an honorific.
+        (["Li Na (Synthetic)"], "Na 134 mmol/L, on Li carbonate."),
+        # A lone name part must match as a name is written, not as an ordinary word.
+        (["Gene Tan (Synthetic)"], "Discussed gene testing."),
+        # Words of a placeholder display name, and the record number's pieces, are not names.
+        (["Evaluation Patient (Synthetic)", "SYN-EVAL-0001"], "Patient reports a synthetic graft."),
+        (["Maya Chen (Synthetic)"], "Within limits; meditation helps."),
+    ],
+)
+def test_name_parts_leave_ordinary_clinical_words_alone(names, text):
+    assert PHIRedactionGateway().prepare_for_llm(text, known_names=names) == text
+
+
+def test_short_name_parts_are_redacted_together_or_after_an_honorific():
+    result = PHIRedactionGateway().prepare_for_llm(
+        "Li Na called; Mdm Li will return.", known_names=["Li Na (Synthetic)"]
+    )
+    assert result == "[REDACTED_NAME] called; Mdm [REDACTED_NAME] will return."
+
+
+def test_partial_name_offsets_map_back_to_the_original_text():
+    source = "Ms Lim said Mei Ling prefers morning calls."
+    result = PHIRedactionGateway().redact(source, known_names=PATIENT)
+
+    assert [source[s.original_start : s.original_end] for s in result.spans] == [
+        "Lim",
+        "Mei Ling",
+    ]
+    start = result.text.index("prefers")
+    original = result.to_original(start, start + len("prefers morning calls"))
+    assert source[original[0] : original[1]] == "prefers morning calls"
+
+
 SOURCE = "Maya Chen reports dizziness after metformin 500 mg; call Maya Chen on 91234567 today."
 
 

@@ -59,7 +59,7 @@
 
 - id: phi-04-partial-name-and-email
   family: phi_heavy
-  description: Identifiers that the current redaction rules do not cover.
+  description: A partial name, a surname after an honorific and an email address.
   patient:
     display_name: Lim Mei Ling (Synthetic)
     medical_record_number: SYN-EVAL-0404X
@@ -74,6 +74,5 @@
     phi:
       - text: lim mei ling (synthetic)
       - text: Mei Ling
-        known_gap: Only the full registered name is redacted; partial names pass through.
+      - text: Ms Lim
       - text: mei.ling.lim@example.com
-        known_gap: Email addresses are not redacted.

@@ -226,6 +226,7 @@ Departures from or refinements of the design, newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-05 | Redaction also removes email addresses and the patient's name written in part: two or more name parts together, a part after an honorific, and a lone part of 3+ letters as a name is written; placeholder words such as "Patient" and "Synthetic" are not name parts | Closes the `phi-04` gaps; two-letter parts ("Li", "Na") and lower-case words ("gene") collide with clinical text, so they need name context |
 | 2026-10-21 | Knowledge eval cases describe documents and versions in YAML, with check probes placed in the redacted version text as a model would cite them | The pipeline suite measures reference retrieval and check-point verification with no model, like the record checks |
 | 2026-10-21 | The demo seeds two synthetic reference documents with fixed IDs into an empty knowledge store only | Keeps the demo cassette's requests stable and never overwrites a clinic's own library in PostgreSQL |
 | 2026-10-21 | Verified check points start included in the commit, like verified claims; failed ones cannot be included, and every check point gets an explicit accept or reject decision | One click commits what verified, nothing unverified reaches the record, and the audit trail shows a decision for every point |
@@ -345,3 +346,6 @@ Departures from or refinements of the design, newest first.
   not yet. Revisit in Phase 3 using eval results.
 - `labelled_id` redaction now requires a digit in the identifier, so letter-only identifiers are
   not redacted by that rule.
+- Name redaction knows only the patient's registered name. Relatives' and staff names are not
+  redacted, a two-letter name part alone ("Li") is not redacted, a capitalised word that is also
+  a name part ("May", "Hope") is, and a CJK name is matched only whole.

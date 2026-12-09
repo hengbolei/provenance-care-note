@@ -209,8 +209,9 @@ docs/              Design, roadmap, architecture and operations
 - **Scale.** Each clinic's data is one encrypted snapshot loaded into memory, which suits a small
   deployment. Per-row storage is a planned separate refactor.
 - **Known gaps** are listed in the [evaluation report](evals/REPORT.md) instead of being worded
-  around. Examples: brand and generic names are not linked in conflict detection, partial names
-  and email addresses are not redacted, and multi-word lay terms are not searched.
+  around. Examples: brand and generic names are not linked in conflict detection, names that
+  are not in the patient record (relatives, staff) are not redacted, and multi-word lay terms
+  are not searched.
 - Production use would need an organisational identity provider, managed keys, validated
   PostgreSQL RLS, and privacy and clinical approval. See
   [Production security](docs/PRODUCTION_SECURITY.md).
